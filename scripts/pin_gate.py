@@ -132,6 +132,7 @@ USES_EXEMPT: dict[str, str] = {}
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 NODE_RE = re.compile(r"^\d+\.\d+\.\d+$")
 PIN_RE = re.compile(r"^[A-Za-z0-9._-]+==[A-Za-z0-9._+!-]+$")
+HASH_RE = re.compile(r"^--hash=sha256:[0-9a-f]{64}$")
 
 
 def _workflow_lines() -> list[tuple[Path, int, str]]:
@@ -194,6 +195,12 @@ def check_pip_installs(lines) -> list[str]:
             if tok.startswith("-"):
                 i += 1
                 continue
+            # The wheel this very job just built (`dist/*.whl`): a local file,
+            # not something an index can answer differently tomorrow. A URL is
+            # not local and is still refused.
+            if tok.endswith(".whl") and "://" not in tok and not tok.startswith("/"):
+                i += 1
+                continue
             if PIN_RE.match(tok):
                 out.append(
                     f"{path.name}:{n}: `{tok}` is pinned inline. Put it in a "
@@ -215,7 +222,12 @@ def check_pip_installs(lines) -> list[str]:
             continue
         for n, line in enumerate(req.read_text(encoding="utf-8").splitlines(), 1):
             stripped = line.split("#", 1)[0].strip()
-            if not stripped:
+            # A hash-locked file (`uv pip compile --generate-hashes`) states
+            # each pin as `name==version \` followed by `--hash=sha256:`
+            # lines. The pin is still the exact `name==version`; the hashes
+            # only tighten it (pip then refuses any file they do not match).
+            stripped = stripped.removesuffix("\\").strip()
+            if not stripped or HASH_RE.match(stripped):
                 continue
             if not PIN_RE.match(stripped):
                 out.append(

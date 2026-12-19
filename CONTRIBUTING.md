@@ -10,11 +10,11 @@ deterministic engine / LLM skills), not that it adds surface.
 git clone https://github.com/Wombat164/vitai.git
 cd vitai
 pip install -e . -r requirements-dev.txt
-pytest -q          # 3000+ tests, ~2.5 minutes
+pytest -q          # 3000+ tests, ~2.5 minutes; CI runs `pytest -q -n auto --dist loadgroup`
 ruff check .       # everything, not just src and tests
 ```
 
-`requirements-dev.txt` pins `ruff` and `pytest` to the versions CI uses. Install
+`requirements-dev.txt` pins `ruff`, `pytest` and `pytest-xdist` to the versions CI uses. Install
 from it rather than by name: a ruff release adding a rule turns `main` red with
 nothing having changed, and a lint you cannot reproduce locally is a lint you
 cannot fix locally. `python scripts/pin_gate.py` holds this block, the

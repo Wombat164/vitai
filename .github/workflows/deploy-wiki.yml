@@ -42,10 +42,12 @@ jobs:
     # failed deploy on `main`. See `RUNNERS` in `scripts/pin_gate.py` for why
     # the floating label is the one this repo accepts.
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout this repo (config + content)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0  # full history so CreatedModifiedDate can use git dates
 
       - name: Fetch Quartz v4 framework (pinned commit)
@@ -109,6 +111,7 @@ jobs:
     # a permission model standing in for a decision.
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       pages: write
       id-token: write

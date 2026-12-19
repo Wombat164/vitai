@@ -1,0 +1,26 @@
+# docs/ai.toml: the runtime AI inventory of vitai. tools/bom.py check keeps it complete; tools/bom.py aibom turns it
+# into the AIBOM published with each release.
+#
+# vitai ships no model and no dataset. The only runtime AI is the opt-in `vitai infer` command (src/vitai/inference.py),
+# which sends one prompt to a backend the user chooses in the `[inference]` table of their own vitai.toml. Nothing
+# calls a model in a build, a validate or a status run, and no model output enters the number path.
+
+# Code and files that touch AI only in tests or tooling that does not ship (globs, relative to the root).
+exclude = ["tests/**"]
+reviewed = 2026-12-19
+
+[[service]]
+id = "S-01"
+name = "claude-cli backend"
+provider = "The user's own Claude Code CLI, run as a subprocess (`claude -p`); the model is whatever that CLI is configured with, optionally set by `model` in vitai.toml"
+endpoints = ["none called by vitai itself: the claude CLI chooses its endpoint and holds its own authentication"]
+data_sent = "One prompt per `vitai infer` run, built from the athlete's current weekly rollup, the last 14 daily lines, the last 10 sessions and up to 20 prior inference statements of THEIR OWN record. This is health data and it leaves the machine to the CLI's hosted service. vitai does not pseudonymise it; the fence is that the command is opt-in and run by the athlete, and vitai handles no key."
+where = ["src/vitai/inference.py"]
+
+[[service]]
+id = "S-02"
+name = "openai-compatible backend"
+provider = "Any server speaking the /v1/chat/completions shape (a local Ollama or llama.cpp server, a LiteLLM gateway, or a hosted endpoint), chosen by the user"
+endpoints = ["<base_url from [inference] in the user's vitai.toml>/v1/chat/completions"]   # no default endpoint ships
+data_sent = "The same prompt as S-01. Where it goes is decided only by the user's `base_url`: a local server keeps it on the machine, a hosted endpoint receives it in full and unminimised. An optional bearer key is read from the environment variable the user names (`api_key_env`) and sent only to that endpoint."
+where = ["src/vitai/inference.py"]

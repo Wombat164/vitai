@@ -1,0 +1,7 @@
+# Source of requirements-release.txt, which is hash-locked from it:
+#   uv pip compile requirements-release.in --python-version 3.13 --generate-hashes -o requirements-release.txt
+# Edit the pins here, recompile, and commit both. Dependabot reads the lock.
+build==1.6.1
+twine==7.0.0
+# The SBOM generator for each release, run by .github/workflows/release.yml.
+cyclonedx-bom==9.0.2
