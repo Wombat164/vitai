@@ -16,23 +16,60 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.13"
+      # Hash-locked (requirements-release.in -> requirements-release.txt): this
+      # job holds no write token, and what it installs is exactly what the lock
+      # names, down to the file hash.
       - run: pip install -r requirements-release.txt
       - run: python -m build
       - run: twine check dist/*
+      # The three bills of materials, CycloneDX 1.6, in bom/ and NOT in dist/:
+      # the publish job uploads everything in dist/ to PyPI, which takes
+      # distributions only. All three are built here, with no write token.
+      - name: Bills of materials (SBOM, CBOM, AIBOM)
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -eu
+          version="${REF_NAME#v}"
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          export SOURCE_DATE_EPOCH
+          mkdir bom
+          # The SBOM describes what a user installs: the built wheel in a
+          # clean environment (vitai has no runtime dependencies).
+          # No pip inside it, so the SBOM lists the product and not a tool.
+          python -m venv --without-pip sbom-venv
+          python -m pip --python sbom-venv/bin/python install --no-deps dist/*.whl
+          cyclonedx-py environment sbom-venv/bin/python --spec-version 1.6 \
+            --output-reproducible --output-format JSON \
+            --pyproject pyproject.toml \
+            --output-file "bom/vitai-${version}.sbom.cdx.json"
+          python tools/bom.py cbom --name vitai --version "$version" \
+            --out "bom/vitai-${version}.cbom.cdx.json"
+          python tools/bom.py aibom --name vitai --version "$version" \
+            --out "bom/vitai-${version}.aibom.cdx.json"
+          python tools/bom.py verify bom
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: dist
           path: dist/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: bom
+          path: bom/
 
   publish:
     needs: build
     if: vars.PYPI_ENABLE == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment: pypi
     permissions:
       id-token: write

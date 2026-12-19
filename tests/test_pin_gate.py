@@ -104,6 +104,31 @@ def test_an_unpinned_line_inside_a_requirements_file_is_refused(tmp_path, monkey
     assert found and "requirements-x.txt:3" in found[0]
 
 
+def test_the_wheel_the_job_just_built_is_fine_but_a_url_is_not():
+    built = lines("      - run: python -m pip install --no-deps dist/*.whl")
+    assert gate.check_pip_installs(built) == []
+    assert gate.check_pip_installs(
+        lines("      - run: pip install https://example.org/x-1.0-py3-none-any.whl"))
+
+
+def test_a_hash_locked_requirements_file_is_read_as_pins(tmp_path, monkeypatch):
+    """`uv pip compile --generate-hashes` writes `name==version \\` then hash lines."""
+    monkeypatch.setattr(gate, "ROOT", tmp_path)
+    digest = "a" * 64
+    (tmp_path / "requirements-x.txt").write_text(
+        f"build==1.6.1 \\\n    --hash=sha256:{digest} \\\n    --hash=sha256:{digest}\n"
+        "    # via -r requirements-x.in\n", encoding="utf-8")
+    assert gate.check_pip_installs(lines("      - run: pip install -r requirements-x.txt")) == []
+
+
+def test_a_floating_line_beside_hashes_is_still_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(gate, "ROOT", tmp_path)
+    (tmp_path / "requirements-x.txt").write_text(
+        f"build==1.6.1 \\\n    --hash=sha256:{'a' * 64}\ntwine>=7\n", encoding="utf-8")
+    found = gate.check_pip_installs(lines("      - run: pip install -r requirements-x.txt"))
+    assert found and "requirements-x.txt:3" in found[0]
+
+
 def test_a_requirements_file_that_does_not_exist_is_refused(tmp_path, monkeypatch):
     monkeypatch.setattr(gate, "ROOT", tmp_path)
     assert gate.check_pip_installs(lines("      - run: pip install -r nope.txt"))

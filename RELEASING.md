@@ -20,6 +20,7 @@ python scripts/contract_literal_gate.py
 python scripts/dependency_gate.py
 python scripts/changelog_gate.py
 python scripts/pin_gate.py
+python tools/bom.py check
 ```
 
 `pytest -q` already runs every one of these gates itself, so the list is a
@@ -39,6 +40,22 @@ python scripts/vacuity_gate.py
 its own assertions (#424) - a check that reports "pass" both when the property
 held and when nothing looked at it. It runs in CI's `vacuity` job, which is
 where the cost of the coverage run is paid.
+
+## Bills of materials
+
+Every release carries an SBOM, a CBOM and an AIBOM (CycloneDX 1.6). `release.yml` builds them in the `build` job,
+which holds no write token, into the `bom` artifact: the SBOM from the built wheel installed in a clean
+environment (`cyclonedx-bom`, pinned and hash-locked in `requirements-release.txt`), the CBOM and AIBOM from
+`docs/crypto.toml` (absent: vitai has no cryptography to inventory) and `docs/ai.toml`, then
+`python tools/bom.py verify bom`. After `gh release create`, attach them:
+
+```bash
+gh run download --name bom --dir bom   # the run of the tag's `release` workflow: add --run-id
+gh release upload vX.Y.Z bom/*
+```
+
+`requirements-release.txt` is compiled from `requirements-release.in`
+(`uv pip compile requirements-release.in --python-version 3.13 --generate-hashes -o requirements-release.txt`).
 
 Update `CHANGELOG.md`: move entries from Unreleased into a dated version
 section.
