@@ -19,7 +19,7 @@
 #
 # `scripts/pin_gate.py` holds this file and every place that states it to each
 # other, and runs in `pytest` as well as in CI.
-ruff==0.17.6
+ruff==0.17.8
 pytest==9.2.0
 # Read only by `scripts/vacuity_gate.py`, which needs a completed suite run
 # to measure. It is not a runtime dependency and not a test dependency:
